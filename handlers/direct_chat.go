@@ -55,9 +55,13 @@ func ListDirectConversations(c *gin.Context) {
 		return
 	}
 
+	inbox := models.SummarizeChatInbox(conversations)
+	if n, err := models.CountUnreadChannelMessages(database.DB, userID); err == nil {
+		inbox.ChannelMessages = n
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"conversations": conversations,
-		"inbox":         models.SummarizeChatInbox(conversations),
+		"inbox":         inbox,
 	})
 }
 

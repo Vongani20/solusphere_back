@@ -31,6 +31,16 @@ func TestChatAndGroupCallRoutesRegister(t *testing.T) {
 	api.POST("/chats/:user_id/calls", noop)
 	api.GET("/calls/ice-servers", noop)
 	api.POST("/chats/messages/:message_id/reactions", noop)
+	ch := api.Group("/channels")
+	ch.GET("", noop)
+	ch.POST("", noop)
+	ch.GET("/:channel_id", noop)
+	ch.PATCH("/:channel_id", noop)
+	ch.POST("/:channel_id/members", noop)
+	ch.DELETE("/:channel_id/members/:user_id", noop)
+	ch.GET("/:channel_id/messages", noop)
+	ch.POST("/:channel_id/messages", noop)
+	ch.POST("/:channel_id/messages/:message_id/reactions", noop)
 	g := api.Group("/group-calls")
 	g.POST("", noop)
 	g.GET("/incoming", noop)
@@ -39,13 +49,16 @@ func TestChatAndGroupCallRoutesRegister(t *testing.T) {
 	g.POST("/:call_id/signals", noop)
 
 	cases := map[string]string{
-		"POST /api/chats/messages/12/reactions": "/api/chats/messages/:message_id/reactions",
-		"GET /api/chats/7/messages":             "/api/chats/:user_id/messages",
-		"GET /api/group-calls/incoming":         "/api/group-calls/incoming",
-		"GET /api/chats/7/typing":               "/api/chats/:user_id/typing",
-		"GET /api/tasks/summary":                "/api/tasks/summary",
-		"PATCH /api/tasks/3":                    "/api/tasks/:task_id",
-		"GET /api/group-calls/abc/sync":         "/api/group-calls/:call_id/sync",
+		"POST /api/chats/messages/12/reactions":     "/api/chats/messages/:message_id/reactions",
+		"GET /api/chats/7/messages":                 "/api/chats/:user_id/messages",
+		"GET /api/group-calls/incoming":             "/api/group-calls/incoming",
+		"GET /api/chats/7/typing":                   "/api/chats/:user_id/typing",
+		"GET /api/tasks/summary":                    "/api/tasks/summary",
+		"PATCH /api/tasks/3":                        "/api/tasks/:task_id",
+		"GET /api/group-calls/abc/sync":             "/api/group-calls/:call_id/sync",
+		"GET /api/channels":                         "/api/channels",
+		"DELETE /api/channels/4/members/9":          "/api/channels/:channel_id/members/:user_id",
+		"POST /api/channels/4/messages/8/reactions": "/api/channels/:channel_id/messages/:message_id/reactions",
 	}
 	for req, want := range cases {
 		var method, path string

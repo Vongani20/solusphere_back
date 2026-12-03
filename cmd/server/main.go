@@ -509,6 +509,20 @@ func main() {
 			meetings.PUT("/:meeting_id/notes", handlers.UpdateMeetingNotes)
 		}
 
+		// Team channels (group chat)
+		channels := protected.Group("/channels")
+		{
+			channels.GET("", handlers.ListChannels)
+			channels.POST("", handlers.CreateChannel)
+			channels.GET("/:channel_id", handlers.GetChannel)
+			channels.PATCH("/:channel_id", handlers.UpdateChannel)
+			channels.POST("/:channel_id/members", handlers.AddChannelMembers)
+			channels.DELETE("/:channel_id/members/:user_id", handlers.RemoveChannelMember)
+			channels.GET("/:channel_id/messages", handlers.ListChannelMessages)
+			channels.POST("/:channel_id/messages", handlers.SendChannelMessage)
+			channels.POST("/:channel_id/messages/:message_id/reactions", handlers.ReactToChannelMessage)
+		}
+
 		// Group calls (mesh WebRTC, HTTP-polled signaling)
 		groupCalls := protected.Group("/group-calls")
 		{

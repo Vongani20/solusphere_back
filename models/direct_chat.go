@@ -54,8 +54,9 @@ type DirectConversation struct {
 }
 
 type ChatInboxSummary struct {
-	UnreadMessages int `json:"unread_messages"`
-	MissedCalls    int `json:"missed_calls"`
+	UnreadMessages  int `json:"unread_messages"`
+	MissedCalls     int `json:"missed_calls"`
+	ChannelMessages int `json:"channel_messages"`
 }
 
 func directMessageSelectColumns() string {

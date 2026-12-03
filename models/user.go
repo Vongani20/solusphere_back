@@ -2,6 +2,7 @@ package models
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -25,9 +26,20 @@ type User struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 
+// LoginRequest signs in with a username or an email. The value is sent in
+// "email" (kept for older clients and the sign-in limiter) or "username".
 type LoginRequest struct {
-	Email    string `json:"email" binding:"required,email"`
+	Email    string `json:"email"`
+	Username string `json:"username"`
 	Password string `json:"password" binding:"required"`
+}
+
+// Identifier is the username or email the person typed.
+func (r LoginRequest) Identifier() string {
+	if value := strings.TrimSpace(r.Email); value != "" {
+		return value
+	}
+	return strings.TrimSpace(r.Username)
 }
 
 type RegisterRequest struct {
@@ -81,6 +93,47 @@ func GetUserByUsername(db *sql.DB, username string) (*User, error) {
 
 func GetUserByEmail(db *sql.DB, email string) (*User, error) {
 	return scanUser(db.QueryRow("SELECT "+userSelectColumns+" FROM users WHERE email = ?", email))
+}
+
+// GetUserByLogin finds the account for a sign-in name: an email match wins,
+// then an exact username, then a username that differs only in letter case
+// (used only when exactly one account matches).
+func GetUserByLogin(db *sql.DB, identifier string) (*User, error) {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" {
+		return nil, sql.ErrNoRows
+	}
+	if strings.Contains(identifier, "@") {
+		if user, err := GetUserByEmail(db, strings.ToLower(identifier)); err == nil {
+			return user, nil
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	user, err := GetUserByUsername(db, identifier)
+	if err == nil || !errors.Is(err, sql.ErrNoRows) {
+		return user, err
+	}
+	var ids []int
+	rows, err := db.Query("SELECT id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 2", identifier)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ids) != 1 {
+		return nil, sql.ErrNoRows
+	}
+	return GetUserByID(db, ids[0])
 }
 
 func CreateUser(db *sql.DB, user *User) error {

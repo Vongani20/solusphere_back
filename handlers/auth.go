@@ -122,22 +122,27 @@ func registerWithProvider(c *gin.Context, provider, successMessage string) {
 func Login(c *gin.Context) {
 	var req models.LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Enter a valid email and password."})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Enter your username or email and password."})
 		return
 	}
 
-	email := strings.TrimSpace(strings.ToLower(req.Email))
+	identifier := req.Identifier()
+	email := strings.ToLower(identifier) // for the login audit and limiter
+	if email == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Enter your username or email and password."})
+		return
+	}
 
-	user, err := models.GetUserByEmail(database.DB, email)
+	user, err := models.GetUserByLogin(database.DB, identifier)
 	if err != nil {
-		recordPasswordLoginFailure(c, email, nil, "invalid email or password")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid email or password"})
+		recordPasswordLoginFailure(c, email, nil, "invalid username, email or password")
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid username, email or password"})
 		return
 	}
 
 	if err := user.CheckPassword(req.Password); err != nil {
-		recordPasswordLoginFailure(c, email, user, "invalid email or password")
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid email or password"})
+		recordPasswordLoginFailure(c, email, user, "invalid username, email or password")
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid username, email or password"})
 		return
 	}
 

@@ -45,7 +45,7 @@ type adminCreateUserRequest struct {
 	Username    string `json:"username" binding:"required"`
 	Email       string `json:"email" binding:"required,email"`
 	PhoneNumber string `json:"phone_number"`
-	BirthDate   string `json:"birth_date" binding:"required"`
+	BirthDate   string `json:"birth_date"`
 	Password    string `json:"password" binding:"required,min=8"`
 	Role        string `json:"role"`
 }
@@ -563,9 +563,18 @@ func CreateUserByAdmin(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "role must be user or admin"})
 		return
 	}
-	birthDate, err := models.ParseBirthDate(req.BirthDate)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	// Birth date is optional here; people can add it later in their profile.
+	birthDateValue := ""
+	if strings.TrimSpace(req.BirthDate) != "" {
+		birthDate, err := models.ParseBirthDate(req.BirthDate)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		birthDateValue = birthDate.Format("2006-01-02")
+	}
+	if strings.Contains(username, "@") && !strings.EqualFold(username, email) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "A username with @ must be the same as the email"})
 		return
 	}
 
@@ -582,7 +591,7 @@ func CreateUserByAdmin(c *gin.Context) {
 		Username:     username,
 		Email:        email,
 		PhoneNumber:  phoneNumber,
-		BirthDate:    birthDate.Format("2006-01-02"),
+		BirthDate:    birthDateValue,
 		Password:     req.Password,
 		AuthProvider: "local",
 		Role:         role,
@@ -603,7 +612,7 @@ func CreateUserByAdmin(c *gin.Context) {
 		newUser.Role = role
 	}
 
-	_, err = database.DB.Exec(
+	_, err := database.DB.Exec(
 		"INSERT INTO user_faces (user_id, image_url, status) VALUES (?, ?, ?)",
 		newUser.ID, "", false,
 	)

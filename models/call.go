@@ -144,6 +144,19 @@ func ListIncomingCalls(db *sql.DB, calleeID int) ([]CallSession, error) {
 	return calls, rows.Err()
 }
 
+// ExpireRingingCall marks one call missed once it has rung too long, so the caller learns
+// there was no answer even when the callee's app never checked in.
+func ExpireRingingCall(db *sql.DB, callID string) error {
+	_, err := db.Exec(`
+		UPDATE call_sessions
+		SET status = ?, ended_at = NOW(), updated_at = NOW()
+		WHERE id = ?
+		  AND status = ?
+		  AND created_at < (NOW() - INTERVAL 45 SECOND)
+	`, CallStatusMissed, callID, CallStatusRinging)
+	return err
+}
+
 func markMissedCalls(db *sql.DB, calleeID int) error {
 	_, err := db.Exec(`
 		UPDATE call_sessions

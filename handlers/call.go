@@ -118,6 +118,13 @@ func GetCall(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if call.Status == models.CallStatusRinging {
+		if err := models.ExpireRingingCall(database.DB, call.ID); err == nil {
+			if fresh, err := models.GetCallSessionByID(database.DB, call.ID); err == nil {
+				call = fresh
+			}
+		}
+	}
 
 	setNoCacheHeaders(c)
 

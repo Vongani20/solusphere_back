@@ -477,6 +477,7 @@ func main() {
 		protected.GET("/chats", handlers.ListDirectConversations)
 		protected.GET("/chats/calls/incoming", handlers.ListIncomingCalls)
 		protected.GET("/chats/calls/:call_id", handlers.GetCall)
+		protected.POST("/chats/calls/:call_id/answering", handlers.MarkCallAnswering)
 		protected.POST("/chats/calls/:call_id/accept", handlers.AcceptCall)
 		protected.POST("/chats/calls/:call_id/reject", handlers.RejectCall)
 		protected.POST("/chats/calls/:call_id/end", handlers.EndCall)

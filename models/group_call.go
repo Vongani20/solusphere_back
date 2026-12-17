@@ -24,7 +24,7 @@ const (
 	// GroupCallRingSeconds is how long an invitation rings before it counts as missed.
 	GroupCallRingSeconds = 45
 	// GroupCallStaleSeconds drops joined participants whose browser stopped syncing.
-	GroupCallStaleSeconds = 30
+	GroupCallStaleSeconds = 60
 	// GroupCallMaxSignalBytes bounds one SDP/ICE payload.
 	GroupCallMaxSignalBytes = 64 << 10
 )
@@ -398,7 +398,7 @@ func SyncGroupCall(db *sql.DB, callID string, userID int, sinceID int64) (*Group
 
 	rows, err := db.Query(`
 		SELECT id, from_user_id, kind, payload, created_at FROM group_call_signals
-		WHERE call_id = ? AND to_user_id = ? AND id > ?
+		WHERE call_id = ? AND to_user_id = ? AND (id > ? OR created_at >= NOW() - INTERVAL 3 SECOND)
 		ORDER BY id ASC LIMIT 300`, callID, userID, sinceID)
 	if err != nil {
 		return nil, nil, err

@@ -153,6 +153,7 @@ func ExpireRingingCall(db *sql.DB, callID string) error {
 		WHERE id = ?
 		  AND status = ?
 		  AND created_at < (NOW() - INTERVAL 45 SECOND)
+		  AND updated_at < (NOW() - INTERVAL 30 SECOND)
 	`, CallStatusMissed, callID, CallStatusRinging)
 	return err
 }
@@ -164,8 +165,27 @@ func markMissedCalls(db *sql.DB, calleeID int) error {
 		WHERE callee_id = ?
 		  AND status = ?
 		  AND created_at < (NOW() - INTERVAL 45 SECOND)
+		  AND updated_at < (NOW() - INTERVAL 30 SECOND)
 	`, CallStatusMissed, calleeID, CallStatusRinging)
 	return err
+}
+
+// MarkCallAnswering records that the callee tapped Accept. Setting up the microphone,
+// camera and relay can take several seconds, so the call keeps ringing (and cannot be
+// marked missed) for another 30 seconds instead of expiring under the callee.
+func MarkCallAnswering(db *sql.DB, callID string, calleeID int) error {
+	result, err := db.Exec(`
+		UPDATE call_sessions
+		SET updated_at = NOW()
+		WHERE id = ? AND callee_id = ? AND status = ?
+	`, callID, calleeID, CallStatusRinging)
+	if err != nil {
+		return err
+	}
+	if rows, err := result.RowsAffected(); err == nil && rows == 0 {
+		return fmt.Errorf("call is not available to accept")
+	}
+	return nil
 }
 
 func AcceptCallSession(db *sql.DB, callID string, calleeID int, answerSDP string) (*CallSession, error) {
@@ -304,7 +324,7 @@ func ListCallIceCandidates(db *sql.DB, callID string, sinceID int64) ([]CallIceC
 	rows, err := db.Query(`
 		SELECT id, call_id, sender_id, candidate, COALESCE(sdp_mid, ''), sdp_m_line_index, created_at
 		FROM call_ice_candidates
-		WHERE call_id = ? AND id > ?
+		WHERE call_id = ? AND (id > ? OR created_at >= (NOW() - INTERVAL 3 SECOND))
 		ORDER BY id ASC
 		LIMIT 200
 	`, callID, sinceID)

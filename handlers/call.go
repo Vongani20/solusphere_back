@@ -176,6 +176,29 @@ func AcceptCall(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"call": sanitizeCallForUser(updated, userID)})
 }
 
+// MarkCallAnswering POST /api/chats/calls/:call_id/answering
+// Sent the moment the callee taps Accept, before media and relay setup finish.
+func MarkCallAnswering(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	call, ok := loadAccessibleCall(c, c.Param("call_id"))
+	if !ok {
+		return
+	}
+	if call.CalleeID != userID {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Only the callee can answer this call"})
+		return
+	}
+	if err := models.MarkCallAnswering(database.DB, call.ID, userID); err != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
 func RejectCall(c *gin.Context) {
 	userID, ok := currentUserID(c)
 	if !ok {

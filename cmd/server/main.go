@@ -483,6 +483,8 @@ func main() {
 		protected.POST("/chats/calls/:call_id/end", handlers.EndCall)
 		protected.POST("/chats/calls/:call_id/candidates", handlers.AddCallCandidate)
 		protected.GET("/chats/calls/:call_id/candidates", handlers.ListCallCandidates)
+		protected.POST("/chats/calls/:call_id/signals", handlers.AddCallSignal)
+		protected.GET("/chats/calls/:call_id/signals", handlers.ListCallSignals)
 		protected.GET("/chats/:user_id/messages", handlers.ListDirectMessages)
 		protected.POST("/chats/:user_id/messages", handlers.SendDirectMessage)
 		protected.GET("/chats/:user_id/typing", handlers.GetTyping)

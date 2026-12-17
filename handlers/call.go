@@ -283,6 +283,71 @@ func AddCallCandidate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"candidate": item})
 }
 
+type callSignalRequest struct {
+	Kind    string `json:"kind"`
+	Payload string `json:"payload"`
+}
+
+// AddCallSignal POST /api/chats/calls/:call_id/signals
+// Mid-call renegotiation (ICE restart) so a call survives a network change.
+func AddCallSignal(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	call, ok := loadAccessibleCall(c, c.Param("call_id"))
+	if !ok {
+		return
+	}
+	if call.Status != models.CallStatusAccepted {
+		c.JSON(http.StatusConflict, gin.H{"error": "Call is no longer active"})
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, models.CallSignalMaxBytes+4096)
+	var req callSignalRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+	id, err := models.AddCallSignal(database.DB, call.ID, userID, req.Kind, req.Payload)
+	if err != nil {
+		if err == models.ErrCallSignalInvalid {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save call signal"})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"id": id})
+}
+
+// ListCallSignals GET /api/chats/calls/:call_id/signals?since_id=
+func ListCallSignals(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	call, ok := loadAccessibleCall(c, c.Param("call_id"))
+	if !ok {
+		return
+	}
+	setNoCacheHeaders(c)
+	sinceID := int64(0)
+	if raw := c.Query("since_id"); raw != "" {
+		if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil {
+			sinceID = parsed
+		}
+	}
+	items, err := models.ListCallSignals(database.DB, call.ID, userID, sinceID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load call signals"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"signals": items})
+}
+
 func ListCallCandidates(c *gin.Context) {
 	userID, ok := currentUserID(c)
 	if !ok {
